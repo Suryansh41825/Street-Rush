@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f1a" />
+  <meta name="description" content="STREET RUSH — a fast, polished top-down arcade highway racing game. Dodge traffic, grab coins, burn nitro and chase the high score." />
+  <title>STREET RUSH — Arcade Highway Racing</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f1a'/%3E%3Cpath d='M18 50 L26 14 L38 14 L46 50 Z' fill='%23172033'/%3E%3Cpath d='M30 20 L32 32 L34 20 Z M31 38 L32 46 L33 38 Z' fill='%23ffd23e'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- ================= GAME STAGE ================= -->
+    <div id="stage">
+      <canvas id="gameCanvas" aria-label="Street Rush game canvas"></canvas>
+
+      <!-- ========= HUD (visible while racing) ========= -->
+      <div id="hud" class="hidden" aria-live="polite">
+        <div class="hud-top">
+          <div class="hud-box">
+            <span class="hud-label">SCORE</span>
+            <span id="hudScore" class="hud-value">0</span>
+            <span id="hudCombo" class="hud-combo hidden">COMBO ×2</span>
+          </div>
+          <div class="hud-box hud-center">
+            <span class="hud-label">BEST</span>
+            <span id="hudBest" class="hud-value small">0</span>
+          </div>
+          <div class="hud-right">
+            <div class="hud-box">
+              <span class="hud-label">🪙 COINS</span>
+              <span id="hudCoins" class="hud-value small gold">0</span>
+            </div>
+            <button id="btnMuteHud" class="icon-btn" title="Mute / unmute (M)" aria-label="Toggle sound">🔊</button>
+            <button id="btnPause" class="icon-btn" title="Pause (P / Esc)" aria-label="Pause game">⏸</button>
+          </div>
+        </div>
+
+        <div class="hud-bottom">
+          <!-- Speedometer: SVG arc gauge + digital readout -->
+          <div id="speedo" class="speedo">
+            <svg viewBox="0 0 120 78" width="100%" height="100%" aria-hidden="true">
+              <path d="M12 68 A56 56 0 0 1 108 68" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="9" stroke-linecap="round"/>
+              <path id="speedArc" d="M12 68 A56 56 0 0 1 108 68" fill="none" stroke="#22d3ee" stroke-width="9" stroke-linecap="round"
+                    stroke-dasharray="176" stroke-dashoffset="176"/>
+              <g id="speedTicks" stroke="rgba(255,255,255,.45)" stroke-width="2"></g>
+            </svg>
+            <div class="speed-readout">
+              <span id="hudSpeed">0</span><small>km/h</small>
+            </div>
+          </div>
+
+          <!-- Nitro meter -->
+          <div class="nitro-wrap">
+            <div class="nitro-head"><span>⚡ NITRO</span><span id="nitroKey" class="key-hint">SPACE</span></div>
+            <div class="nitro-bar"><div id="nitroFill"></div><div class="nitro-shine"></div></div>
+            <div id="distanceLabel" class="distance-label">0 m</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Countdown -->
+      <div id="countdown" class="hidden"><span id="countdownText">3</span></div>
+
+      <!-- Touch controls (shown on touch devices / when enabled) -->
+      <div id="touchControls" class="hidden">
+        <div class="touch-left">
+          <button id="touchLeft" aria-label="Steer left">◀</button>
+          <button id="touchRight" aria-label="Steer right">▶</button>
+        </div>
+        <div class="touch-right">
+          <button id="touchBrake" aria-label="Brake">▼</button>
+          <button id="touchNitro" class="nitro-btn" aria-label="Nitro boost">⚡</button>
+          <button id="touchGas" aria-label="Accelerate">▲</button>
+        </div>
+      </div>
+
+      <!-- ========= MAIN MENU ========= -->
+      <section id="menuScreen" class="screen">
+        <div class="menu-inner">
+          <div class="menu-badge">🏁 TOP-DOWN ARCADE RACING</div>
+          <h1 class="game-title"><span class="title-street">STREET</span><span class="title-rush">RUSH</span></h1>
+          <p class="tagline">Dodge traffic · Burn nitro · Stack coins · Chase glory</p>
+
+          <div class="best-chip">
+            <span>🏆 BEST SCORE</span>
+            <strong id="menuBest">0</strong>
+            <span class="bank">🪙 Bank: <strong id="menuBank">0</strong></span>
+          </div>
+
+          <nav class="menu-buttons">
+            <button id="btnPlay" class="btn btn-primary btn-big">▶&nbsp; PLAY GAME</button>
+            <div class="menu-row">
+              <button id="btnGarage" class="btn btn-ghost">🚗 GARAGE</button>
+              <button id="btnSettings" class="btn btn-ghost">⚙️ SETTINGS</button>
+            </div>
+          </nav>
+
+          <div class="controls-help">
+            <div><kbd>⬅</kbd><kbd>➡</kbd><kbd>⬆</kbd><kbd>⬇</kbd> / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive</div>
+            <div><kbd>SPACE</kbd> Nitro &nbsp;·&nbsp; <kbd>P</kbd> Pause &nbsp;·&nbsp; <kbd>M</kbd> Mute</div>
+          </div>
+        </div>
+        <div class="menu-footer">Overcome glory — every overtake builds your combo. Near misses pay big. Don't kiss the bumpers. 💥</div>
+      </section>
+
+      <!-- ========= GARAGE ========= -->
+      <section id="garageScreen" class="screen panel-screen hidden">
+        <div class="panel garage-panel">
+          <div class="panel-head">
+            <h2>🚗 GARAGE</h2>
+            <button class="icon-btn panel-close" data-close aria-label="Close garage">✕</button>
+          </div>
+          <p class="panel-sub">Choose your ride. Earned coins unlock faster, sharper machines.</p>
+          <div class="bank-line">🪙 Coin bank: <strong id="garageBank">0</strong></div>
+          <div id="carGrid" class="car-grid"></div>
+          <button class="btn btn-ghost panel-back" data-close>← Back to menu</button>
+        </div>
+      </section>
+
+      <!-- ========= SETTINGS ========= -->
+      <section id="settingsScreen" class="screen panel-screen hidden">
+        <div class="panel settings-panel">
+          <div class="panel-head">
+            <h2>⚙️ SETTINGS</h2>
+            <button class="icon-btn panel-close" data-close aria-label="Close settings">✕</button>
+          </div>
+
+          <label class="setting-row">
+            <span class="setting-name">🔊 Sound on/off</span>
+            <span class="switch"><input type="checkbox" id="setMuted"><span class="slider-ui"></span></span>
+          </label>
+
+          <label class="setting-row col">
+            <span class="setting-name">🎵 Music volume <output id="musicVal">70%</output></span>
+            <input type="range" id="setMusic" min="0" max="100" value="70">
+          </label>
+
+          <label class="setting-row col">
+            <span class="setting-name">💥 Effects volume <output id="sfxVal">80%</output></span>
+            <input type="range" id="setSfx" min="0" max="100" value="80">
+          </label>
+
+          <div class="setting-row">
+            <span class="setting-name">🏎️ Difficulty</span>
+            <div class="seg" id="setDifficulty">
+              <button data-diff="easy">CRUISE</button>
+              <button data-diff="normal" class="active">STREET</button>
+              <button data-diff="hard">INSANE</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <span class="setting-name">📱 Touch controls</span>
+            <div class="seg" id="setTouch">
+              <button data-touch="auto" class="active">AUTO</button>
+              <button data-touch="on">ON</button>
+              <button data-touch="off">OFF</button>
+            </div>
+          </div>
+
+          <div class="setting-row danger">
+            <span class="setting-name">🗑️ Reset saved data</span>
+            <button id="btnResetSave" class="btn btn-danger-sm">Reset best &amp; coins</button>
+          </div>
+
+          <button class="btn btn-ghost panel-back" data-close>← Back to menu</button>
+        </div>
+      </section>
+
+      <!-- ========= PAUSE ========= -->
+      <section id="pauseScreen" class="screen panel-screen hidden">
+        <div class="panel pause-panel">
+          <div class="crash-icon">⏸️</div>
+          <h2>PAUSED</h2>
+          <p class="panel-sub">Catch your breath, racer.</p>
+          <div class="pause-stats">
+            <div><span>SCORE</span><strong id="pauseScore">0</strong></div>
+            <div><span>DISTANCE</span><strong id="pauseDistance">0 m</strong></div>
+          </div>
+          <button id="btnResume" class="btn btn-primary">▶ RESUME</button>
+          <button id="btnRestartFromPause" class="btn btn-ghost">↻ RESTART</button>
+          <button id="btnMenuFromPause" class="btn btn-ghost">🏠 MAIN MENU</button>
+        </div>
+      </section>
+
+      <!-- ========= GAME OVER ========= -->
+      <section id="gameOverScreen" class="screen panel-screen hidden">
+        <div class="panel gameover-panel">
+          <div class="crash-icon">💥</div>
+          <h2 class="gameover-title">WRECKED!</h2>
+          <div id="newBestBadge" class="new-best hidden">★ NEW BEST SCORE ★</div>
+          <div class="final-score-label">FINAL SCORE</div>
+          <div id="finalScore" class="final-score">0</div>
+          <div class="go-best">Best: <strong id="goBest">0</strong></div>
+
+          <div class="go-stats">
+            <div><span>🚗 OVERTAKES</span><strong id="statOvertakes">0</strong></div>
+            <div><span>📏 DISTANCE</span><strong id="statDistance">0 m</strong></div>
+            <div><span>🪙 COINS</span><strong id="statCoins">0</strong></div>
+            <div><span>⚡ TOP SPEED</span><strong id="statTopSpeed">0 km/h</strong></div>
+            <div><span>🎯 NEAR MISS</span><strong id="statNearMiss">0</strong></div>
+            <div><span>⏱️ TIME</span><strong id="statTime">0s</strong></div>
+          </div>
+
+          <button id="btnRestart" class="btn btn-primary btn-big">↻&nbsp; RACE AGAIN</button>
+          <button id="btnMenuFromGameOver" class="btn btn-ghost">🏠 MAIN MENU</button>
+        </div>
+      </section>
+    </div>
+
+    <p id="fallbackNote" class="fallback-note">Tip: press <kbd>Enter</kbd> on the menu to play instantly.</p>
+  </div>
+
+  <script src="js/game.js"></script>
+</body>
+</html>
